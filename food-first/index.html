@@ -556,9 +556,10 @@ try {
       '<div class="big">주문이 접수되었습니다</div>' +
       '<div class="mid">실제 결제는 일어나지 않습니다.<br>이제 짧은 설문에 답해 주세요.<br><span style="font-size:13px">설문의 주문 화면에는 방금 고른 메뉴가 미리 표시됩니다. 확인하고 다음을 눌러 주세요.</span></div>' +
       '<div class="code"><div class="lbl">주문번호</div><div class="val" id="codeVal">' + esc(state.code) + '</div>' +
-      '<div class="hint">설문에서 주문번호를 묻는 칸이 있으면 이 번호를 적어 주세요.</div>' +
-      '<button class="copy" id="copyBtn">주문번호 복사</button></div>' +
-      '</div>';
+      (CONFIG.entries.orderCode
+        ? '<div class="hint">이 번호는 설문에 자동으로 입력됩니다. 따로 적지 않으셔도 됩니다.</div>'
+        : '<div class="hint">설문에서 주문번호를 묻는 칸이 있으면 이 번호를 적어 주세요.</div><button class="copy" id="copyBtn">주문번호 복사</button>') +
+      '</div></div>';
     foot.classList.remove("hidden");
     amt.parentElement.style.display = "none";
     if (link) {
@@ -566,7 +567,8 @@ try {
     } else {
       btns.innerHTML = '<button class="btn next wide" disabled>설문 주소가 설정되지 않았습니다</button>';
     }
-    document.getElementById("copyBtn").addEventListener("click", function () {
+    var copyBtn = document.getElementById("copyBtn");
+    if (copyBtn) copyBtn.addEventListener("click", function () {
       var b = this;
       try { navigator.clipboard.writeText(state.code).then(function () { b.textContent = "복사됨"; }, function () { b.textContent = "길게 눌러 복사하세요"; }); }
       catch (e) { b.textContent = "길게 눌러 복사하세요"; }
