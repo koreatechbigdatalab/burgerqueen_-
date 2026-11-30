@@ -186,7 +186,7 @@
   // ---------- 열 자동 탐지 ----------
   var FIELDS = [
     ["ts", "타임스탬프", ["타임스탬프", "timestamp"]],
-    ["code", "주문번호", ["주문번호", "주문 번호", "order"]],
+    ["code", "주문번호", ["주문번호", "주문 번호", "키오스크 화면의 번호", "자동으로 입력", "order"]],
     ["cond", "조건 (음료 먼저 / 음식 먼저)", ["조건", "유형"]],
     ["q5", "가장 먼저 고른 메뉴 (Q5)", ["먼저 고른", "가장 먼저"]],
     ["drink", "선택한 음료", ["음료"]],
@@ -201,8 +201,17 @@
     ["q10", "연령대 (Q10)", ["연령", "나이"]]
   ];
   var EXCL = { drink: ["탄산", "먼저", "자주", "맛"], burger: ["먼저", "패스트푸드", "6개월"], sides: ["먼저", "있습", "여부"], q8: ["음료"], cond: ["먼저 고른"] };
-  function autoMap(headers) {
+  var CODE_RE = /^[AB]-[A-Z]-[A-Z]-[A-Z0]+-[A-Z0-9]{3}$/;
+  function autoMap(headers, rows) {
     var map = {}, used = {};
+    // 주문번호 열은 값의 모양(A-Z-D-FO-7Q2)으로 먼저 찾는다. 문항 제목이 무엇이든 상관없음
+    if (rows && rows.length) {
+      for (var c = 0; c < headers.length; c++) {
+        var hit = 0, tot = 0;
+        for (var r = 0; r < rows.length; r++) { var v = String(rows[r][headers[c]] || "").toUpperCase().replace(/\s/g, ""); if (v) { tot++; if (CODE_RE.test(v)) hit++; } }
+        if (tot && hit / tot >= 0.5) { map.code = headers[c]; used[headers[c]] = true; break; }
+      }
+    }
     FIELDS.forEach(function (f) {
       var key = f[0], kws = f[2];
       for (var i = 0; i < headers.length; i++) {
@@ -272,7 +281,7 @@
   function load(parsed, label, demo) {
     RAW = parsed; isDemo = !!demo;
     if (!parsed.data.length) { statusEl.textContent = "데이터가 비어 있습니다. 머리글 행이 포함되어 있는지 확인하세요."; dash.classList.add("hidden"); return; }
-    MAP = autoMap(parsed.headers);
+    MAP = autoMap(parsed.headers, parsed.data);
     renderMap();
     statusEl.innerHTML = "<b>" + parsed.data.length + "건</b> 불러옴 (" + esc(label) + ")" + (demo ? '<span class="pill demo">예시 데이터</span>' : "") + (MAP.code ? '<span class="pill">주문번호 열 사용</span>' : '<span class="pill">주문번호 없음: 음료, 버거, 사이드 열과 Q5로 조건 추정</span>');
     dash.classList.remove("hidden");
