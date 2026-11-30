@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>버거퀸 설문 결과 대시보드</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    /* 관리자 대시보드: 밝은 회색 바탕에 흰 카드, 조건 A는 키오스크의 빨강, 조건 B는 남색, 집단 ①②③은 같은 두 색의 농담 */
+    --bg: #F3F1EC;
+    --card: #FFFFFF;
+    --ink: #22201C;
+    --muted: #6D6760;
+    --line: #E2DDD4;
+    --a: #E2362A;
+    --a-soft: #F5A59E;
+    --b: #2C4A7A;
+    --b-soft: #9FB3D1;
+    --neutral: #B8B1A6;
+    --ok: #2F8F5B;
+    --warn: #C77B16;
+    --font: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15171B; --card: #1F2228; --ink: #ECE8E0; --muted: #A09A91; --line: #343841;
+      --a: #F0604F; --a-soft: #7A3A34; --b: #7FA2D9; --b-soft: #3A4D6B; --neutral: #5B5D63; --ok: #5FBF8A; --warn: #E0A04A;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15171B; --card: #1F2228; --ink: #ECE8E0; --muted: #A09A91; --line: #343841;
+    --a: #F0604F; --a-soft: #7A3A34; --b: #7FA2D9; --b-soft: #3A4D6B; --neutral: #5B5D63; --ok: #5FBF8A; --warn: #E0A04A;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px 60px; }
+  header.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+  header.top h1 { margin: 0; font-size: 24px; font-weight: 900; }
+  header.top .meta { color: var(--muted); font-size: 13.5px; }
+  h2 { font-size: 17px; font-weight: 700; margin: 26px 0 10px; }
+  h2 small { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: 8px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+  .src { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .src .card h3 { margin: 0 0 6px; font-size: 14px; }
+  .src .card p { margin: 0 0 8px; color: var(--muted); font-size: 12.5px; }
+  input[type="file"], textarea, input[type="url"], select { font-family: var(--font); font-size: 13.5px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; }
+  textarea { min-height: 72px; resize: vertical; }
+  .btn { font-family: var(--font); font-size: 13.5px; font-weight: 700; border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; background: var(--ink); color: var(--bg); }
+  .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--b); outline-offset: 2px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+  .status { margin-top: 12px; font-size: 13.5px; color: var(--muted); }
+  .status b { color: var(--ink); }
+  .pill { display: inline-block; font-size: 12px; border-radius: 999px; padding: 2px 9px; border: 1px solid var(--line); margin-left: 6px; }
+  .pill.demo { background: var(--warn); color: #fff; border-color: transparent; }
+
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .kpi .l { font-size: 12.5px; color: var(--muted); font-weight: 700; }
+  .kpi .v { font-size: 28px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.2; margin-top: 2px; }
+  .kpi .v.sm { font-size: 20px; }
+  td.nw { white-space: nowrap; }
+  .kpi .s { font-size: 12.5px; color: var(--muted); }
+
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; }
+  .chart { position: relative; height: 260px; }
+  .chart.tall { height: 300px; }
+  .note { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { font-size: 12.5px; color: var(--muted); font-weight: 700; }
+  td.num, th.num { text-align: right; }
+  .tbl-wrap { overflow-x: auto; }
+  .sig { font-weight: 700; color: var(--ok); }
+  .ns { color: var(--muted); }
+  .map { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 12px; }
+  .map label { font-size: 12.5px; color: var(--muted); font-weight: 700; display: block; }
+  details summary { cursor: pointer; font-weight: 700; font-size: 14px; }
+  .hidden { display: none !important; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>버거퀸 설문 결과 대시보드</h1>
+    <div class="meta">구글폼 응답(CSV)을 불러오면 조건별 선택 결과와 가설 비교를 바로 보여 줍니다</div>
+  </header>
+
+  <h2>1. 응답 데이터 불러오기</h2>
+  <div class="src">
+    <div class="card">
+      <h3>CSV 파일 업로드</h3>
+      <p>구글폼 응답 탭 → 스프레드시트 보기 → 파일 → 다운로드 → CSV</p>
+      <input type="file" id="file" accept=".csv,.tsv,text/csv,text/plain">
+    </div>
+    <div class="card">
+      <h3>게시된 시트 주소로 불러오기</h3>
+      <p>응답 시트에서 파일 → 공유 → 웹에 게시 → CSV 링크. 직접 호스팅한 페이지에서만 동작하며, claude.ai 안에서는 파일 업로드를 쓰세요.</p>
+      <input type="url" id="url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv">
+      <div class="row"><button class="btn" id="fetchBtn">불러오기</button><button class="btn ghost" id="saveUrl">주소 기억</button></div>
+    </div>
+    <div class="card">
+      <h3>붙여넣기</h3>
+      <p>시트에서 머리글 행을 포함해 복사한 뒤 붙여넣고 적용을 누르세요 (탭 또는 쉼표 구분).</p>
+      <textarea id="paste" placeholder="타임스탬프,주문번호,..."></textarea>
+      <div class="row"><button class="btn" id="pasteBtn">적용</button><button class="btn ghost" id="demoBtn">예시 데이터로 보기</button></div>
+    </div>
+  </div>
+  <div class="status" id="status">아직 불러온 데이터가 없습니다.</div>
+
+  <div id="dash" class="hidden">
+    <details class="card" style="margin-top:14px">
+      <summary>열 대응 확인 <small style="color:var(--muted);font-weight:400">자동으로 찾은 열이 맞는지 확인하고 필요하면 바꾸세요</small></summary>
+      <div class="map" id="map" style="margin-top:12px"></div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="applyMap">대응 적용</button>
+        <label style="font-size:13px"><input type="checkbox" id="excl" checked> 먼저 고른 메뉴(Q5)가 배정 조건과 다른 응답 제외</label></div>
+    </details>
+
+    <h2>2. 요약</h2>
+    <div class="kpis" id="kpis"></div>
+
+    <h2>3. 집단 비교 <small>① 음료 먼저 + 제로  ② 음료 먼저 + 일반  ③ 음식 먼저 + 제로  탐색 = 음식 먼저 + 일반</small></h2>
+    <div class="grid2">
+      <div class="card"><div class="chart"><canvas id="c1"></canvas></div><p class="note">고칼로리 버거(더블 치즈 비프 버거) 선택 비율</p></div>
+      <div class="card"><div class="chart"><canvas id="c2"></canvas></div><p class="note">사이드를 하나라도 추가한 비율과 평균 사이드 종류 수</p></div>
+      <div class="card"><div class="chart"><canvas id="c3"></canvas></div><p class="note">주문 순서 조건별 제로음료 선택 비율</p></div>
+      <div class="card"><div class="chart"><canvas id="c4"></canvas></div><p class="note">사이드 메뉴별 선택 횟수</p></div>
+    </div>
+
+    <h2>4. 순서 × 음료 2×2 표</h2>
+    <div class="card tbl-wrap"><table id="t22"></table></div>
+
+    <h2>5. 가설 비교 <small>표본이 작으므로 참고용 검정입니다</small></h2>
+    <div class="card tbl-wrap"><table id="hyp"></table>
+      <p class="note">선택 비율은 카이제곱 검정(자유도 1), 사이드 종류 수는 Welch t검정. 가설 3~5(합리화 매개, 조절)는 합리화 문항이 응답에 포함될 때 추가됩니다.</p></div>
+
+    <h2>6. 응답자 특성</h2>
+    <div class="grid2">
+      <div class="card"><div class="chart"><canvas id="c5"></canvas></div><p class="note">1~7점 문항 분포: 배고픔(Q4), 칼로리 확인(Q8), 체중 관리 관심(Q9)</p></div>
+      <div class="card"><div class="chart"><canvas id="c6"></canvas></div><p class="note">제로 탄산음료 음용 빈도(Q6)</p></div>
+      <div class="card"><div class="chart"><canvas id="c7"></canvas></div><p class="note">연령대(Q10)</p></div>
+      <div class="card"><div class="chart"><canvas id="c8"></canvas></div><p class="note">조건별 체중 관리 관심(Q9) 평균과 제로음료 선택자의 평균</p></div>
+    </div>
+
+    <h2>7. 응답 목록 <small>파생 변수 포함, 최대 300행</small></h2>
+    <div class="card">
+      <div class="row" style="margin:0 0 10px"><button class="btn ghost" id="copyCsv">파생 변수 포함 CSV 복사</button><span class="note" id="copyMsg"></span></div>
+      <div class="tbl-wrap"><table id="raw"></table></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ---------- CSV ----------
+  function parseCSV(text) {
+    var delim = (text.indexOf("\t") >= 0 && text.indexOf(",") < 0) ? "\t" : (text.split("\n")[0].split("\t").length > text.split("\n")[0].split(",").length ? "\t" : ",");
+    var rows = [], row = [], cur = "", q = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === delim) { row.push(cur); cur = ""; }
+      else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cur); rows.push(row); row = []; cur = ""; }
+      else cur += ch;
+    }
+    if (cur !== "" || row.length) { row.push(cur); rows.push(row); }
+    rows = rows.filter(function (r) { return r.some(function (c) { return c.trim() !== ""; }); });
+    if (!rows.length) return { headers: [], data: [] };
+    var headers = rows[0].map(function (h) { return h.trim(); });
+    var data = rows.slice(1).map(function (r) { var o = {}; headers.forEach(function (h, j) { o[h] = (r[j] || "").trim(); }); return o; });
+    return { headers: headers, data: data };
+  }
+
+  // ---------- 열 자동 탐지 ----------
+  var FIELDS = [
+    ["ts", "타임스탬프", ["타임스탬프", "timestamp"]],
+    ["code", "주문번호", ["주문번호", "주문 번호", "order"]],
+    ["cond", "조건 (음료 먼저 / 음식 먼저)", ["조건", "유형"]],
+    ["q5", "가장 먼저 고른 메뉴 (Q5)", ["먼저 고른", "가장 먼저"]],
+    ["drink", "선택한 음료", ["음료"]],
+    ["burger", "선택한 버거", ["버거"]],
+    ["sideYN", "추가할 사이드가 있습니까", ["사이드가 있", "사이드 추가 여부"]],
+    ["sides", "추가한 사이드 (복수)", ["사이드"]],
+    ["q4", "현재 배고픔 (Q4)", ["배가 고", "배고"]],
+    ["q6", "제로 탄산음료 빈도 (Q6)", ["자주", "빈도"]],
+    ["q7", "제로 탄산음료 맛 선호 (Q7)", ["맛을 좋아", "맛 선호"]],
+    ["q8", "칼로리 정보 확인 (Q8)", ["칼로리"]],
+    ["q9", "체중 관리 관심 (Q9)", ["체중"]],
+    ["q10", "연령대 (Q10)", ["연령", "나이"]]
+  ];
+  var EXCL = { drink: ["탄산", "먼저", "자주", "맛"], burger: ["먼저", "패스트푸드", "6개월"], sides: ["먼저", "있습", "여부"], q8: ["음료"], cond: ["먼저 고른"] };
+  function autoMap(headers) {
+    var map = {}, used = {};
+    FIELDS.forEach(function (f) {
+      var key = f[0], kws = f[2];
+      for (var i = 0; i < headers.length; i++) {
+        var h = headers[i], hl = h.toLowerCase();
+        if (used[h]) continue;
+        var ok = kws.some(function (k) { return hl.indexOf(k.toLowerCase()) >= 0; });
+        if (ok && EXCL[key]) ok = !EXCL[key].some(function (k) { return hl.indexOf(k) >= 0; });
+        if (ok) { map[key] = h; used[h] = true; break; }
+      }
+    });
+    return map;
+  }
+
+  // ---------- 파생 변수 ----------
+  var SIDE_CODES = { F: "감자튀김", C: "치즈스틱", N: "치킨너겟 4조각", O: "어니언링", W: "코울슬로" };
+  var SIDE_NAMES = Object.keys(SIDE_CODES).map(function (k) { return SIDE_CODES[k]; });
+  function derive(r, m) {
+    var d = { ts: r[m.ts] || "", code: (r[m.code] || "").toUpperCase().replace(/\s/g, "") };
+    var parts = /^([AB])-([CZSX])-([KD])-([FCNOW0]+)/.exec(d.code);
+    var condRaw = (r[m.cond] || ""), q5 = (r[m.q5] || "");
+    d.cond = parts ? (parts[1] === "A" ? "a" : "b") : (condRaw.indexOf("음료") >= 0 ? "a" : (condRaw.indexOf("음식") >= 0 || condRaw.indexOf("버거") >= 0 ? "b" : (q5.indexOf("음료") >= 0 ? "a" : (q5.indexOf("버거") >= 0 ? "b" : null))));
+    d.condFromQ5 = !parts && !(condRaw.indexOf("음료") >= 0 || condRaw.indexOf("음식") >= 0 || condRaw.indexOf("버거") >= 0);
+    var drink = r[m.drink] || "";
+    d.drink = drink || (parts ? ({ C: "콜라", Z: "제로 콜라", S: "사이다", X: "제로 사이다" })[parts[2]] : "");
+    d.zero = parts ? (parts[2] === "Z" || parts[2] === "X") : (drink ? drink.indexOf("제로") >= 0 : null);
+    var burger = r[m.burger] || "";
+    d.burger = burger || (parts ? (parts[3] === "D" ? "더블 치즈 비프 버거" : "클래식 비프 버거") : "");
+    d.high = parts ? parts[3] === "D" : (burger ? burger.indexOf("더블") >= 0 : null);
+    var sidesRaw = r[m.sides] || "";
+    var sides = [];
+    if (parts) { if (parts[4] !== "0") sides = parts[4].split("").map(function (c) { return SIDE_CODES[c]; }).filter(Boolean); }
+    else if (sidesRaw) { sides = SIDE_NAMES.filter(function (n) { return sidesRaw.indexOf(n.split(" ")[0]) >= 0; }); if (!sides.length) sides = sidesRaw.split(/[,;]\s*/).filter(Boolean); }
+    var yn = r[m.sideYN] || "";
+    if (!sides.length && yn && yn.indexOf("없") >= 0) sides = [];
+    d.sides = sides; d.nSides = sides.length; d.anySide = sides.length > 0;
+    d.q5 = q5; d.q5first = q5.indexOf("음료") >= 0 ? "drink" : (q5.indexOf("버거") >= 0 || q5.indexOf("메뉴") >= 0 ? "burger" : (q5.indexOf("사이드") >= 0 ? "side" : (q5 ? "unknown" : "")));
+    d.q5ok = !d.q5first || d.q5first === "unknown" || d.condFromQ5 ? true : ((d.cond === "a" && d.q5first === "drink") || (d.cond === "b" && d.q5first === "burger"));
+    function num(v) { var n = parseFloat(String(v).replace(/[^0-9.]/g, "")); return isNaN(n) ? null : n; }
+    d.q4 = num(r[m.q4]); d.q7 = num(r[m.q7]); d.q8 = num(r[m.q8]); d.q9 = num(r[m.q9]);
+    d.q6 = r[m.q6] || ""; d.q10 = r[m.q10] || "";
+    d.group = d.cond === "a" ? (d.zero ? "①" : "②") : (d.cond === "b" ? (d.zero ? "③" : "탐색") : "미분류");
+    return d;
+  }
+
+  // ---------- 통계 ----------
+  function mean(a) { return a.length ? a.reduce(function (s, x) { return s + x; }, 0) / a.length : NaN; }
+  function variance(a) { if (a.length < 2) return NaN; var mu = mean(a); return a.reduce(function (s, x) { return s + (x - mu) * (x - mu); }, 0) / (a.length - 1); }
+  function erfc(x) { var z = Math.abs(x), t = 1 / (1 + 0.5 * z); var r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277))))))))); return x >= 0 ? r : 2 - r; }
+  function chi2x2(a, b, c, d) { // a,b: group1 yes/no ; c,d: group2 yes/no
+    var n = a + b + c + d; if (!n || !(a + b) || !(c + d) || !(a + c) || !(b + d)) return { chi: NaN, p: NaN };
+    var chi = n * Math.pow(a * d - b * c, 2) / ((a + b) * (c + d) * (a + c) * (b + d));
+    return { chi: chi, p: erfc(Math.sqrt(chi / 2)) };
+  }
+  function lgamma(x) { var c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5]; var y = x, t = x + 5.5; t -= (x + 0.5) * Math.log(t); var s = 1.000000000190015; for (var j = 0; j < 6; j++) s += c[j] / ++y; return -t + Math.log(2.5066282746310005 * s / x); }
+  function betacf(a, b, x) { var MAXIT = 200, EPS = 3e-7, FPMIN = 1e-30; var qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap; if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; var h = d; for (var m = 1; m <= MAXIT; m++) { var m2 = 2 * m, aa = m * (b - m) * x / ((qam + m2) * (a + m2)); d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN; d = 1 / d; h *= d * c; aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2)); d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN; d = 1 / d; var del = d * c; h *= del; if (Math.abs(del - 1) < EPS) break; } return h; }
+  function betai(a, b, x) { if (x <= 0) return 0; if (x >= 1) return 1; var bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x)); return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b; }
+  function welch(x, y) { if (x.length < 2 || y.length < 2) return { t: NaN, df: NaN, p: NaN }; var vx = variance(x) / x.length, vy = variance(y) / y.length; if (vx + vy === 0) return { t: NaN, df: NaN, p: NaN }; var t = (mean(x) - mean(y)) / Math.sqrt(vx + vy); var df = Math.pow(vx + vy, 2) / (vx * vx / (x.length - 1) + vy * vy / (y.length - 1)); var p = betai(df / 2, 0.5, df / (df + t * t)); return { t: t, df: df, p: p }; }
+  function pct(x, n) { return n ? (100 * x / n).toFixed(1) + "%" : "–"; }
+  function fmtp(p) { if (isNaN(p)) return '<span class="ns">–</span>'; var s = p < 0.001 ? "p < .001" : "p = " + p.toFixed(3); return p < 0.05 ? '<span class="sig">' + s + '</span>' : '<span class="ns">' + s + '</span>'; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+
+  // ---------- 상태 ----------
+  var RAW = null, MAP = {}, DERIVED = [], charts = {}, isDemo = false;
+  var statusEl = document.getElementById("status"), dash = document.getElementById("dash");
+
+  function load(parsed, label, demo) {
+    RAW = parsed; isDemo = !!demo;
+    if (!parsed.data.length) { statusEl.textContent = "데이터가 비어 있습니다. 머리글 행이 포함되어 있는지 확인하세요."; dash.classList.add("hidden"); return; }
+    MAP = autoMap(parsed.headers);
+    renderMap();
+    statusEl.innerHTML = "<b>" + parsed.data.length + "건</b> 불러옴 (" + esc(label) + ")" + (demo ? '<span class="pill demo">예시 데이터</span>' : "") + (MAP.code ? '<span class="pill">주문번호 열 사용</span>' : '<span class="pill">주문번호 없음: 음료, 버거, 사이드 열과 Q5로 조건 추정</span>');
+    dash.classList.remove("hidden");
+    recompute();
+  }
+  function renderMap() {
+    var el = document.getElementById("map"); el.innerHTML = "";
+    FIELDS.forEach(function (f) {
+      var opts = '<option value="">(없음)</option>' + RAW.headers.map(function (h) { return '<option value="' + esc(h) + '"' + (MAP[f[0]] === h ? " selected" : "") + '>' + esc(h) + '</option>'; }).join("");
+      el.innerHTML += '<div><label for="m-' + f[0] + '">' + esc(f[1]) + '</label><select id="m-' + f[0] + '" data-key="' + f[0] + '">' + opts + '</select></div>';
+    });
+  }
+  document.getElementById("applyMap").addEventListener("click", function () {
+    Array.prototype.forEach.call(document.querySelectorAll("#map select"), function (s) { MAP[s.getAttribute("data-key")] = s.value || undefined; });
+    recompute();
+  });
+  document.getElementById("excl").addEventListener("change", recompute);
+
+  function recompute() {
+    var all = RAW.data.map(function (r) { return derive(r, MAP); });
+    var excl = document.getElementById("excl").checked;
+    var kept = all.filter(function (d) { return d.cond && (!excl || d.q5ok); });
+    var removed = all.length - kept.length;
+    DERIVED = kept;
+    renderKpis(kept, removed, all.length);
+    renderCharts(kept);
+    render22(kept);
+    renderHyp(kept);
+    renderRaw(all);
+  }
+
+  function renderKpis(d, removed, total) {
+    var n = d.length, g = {};
+    ["①", "②", "③", "탐색"].forEach(function (k) { g[k] = d.filter(function (x) { return x.group === k; }).length; });
+    var zero = d.filter(function (x) { return x.zero === true; }).length;
+    var high = d.filter(function (x) { return x.high === true; }).length;
+    var any = d.filter(function (x) { return x.anySide; }).length;
+    var ns = mean(d.map(function (x) { return x.nSides; }));
+    var tiles = [
+      ["분석 응답 수", n, removed ? "제외 " + removed + "건 (전체 " + total + "건)" : "전체 " + total + "건"],
+      ["집단 ① / ② / ③ / 탐색", g["①"] + " / " + g["②"] + " / " + g["③"] + " / " + g["탐색"], "음료 먼저 " + (g["①"] + g["②"]) + ", 음식 먼저 " + (g["③"] + g["탐색"])],
+      ["제로음료 선택률", pct(zero, n), zero + "명"],
+      ["고칼로리 버거 선택률", pct(high, n), high + "명이 더블 치즈 비프 버거"],
+      ["사이드 추가율", pct(any, n), "평균 " + (isNaN(ns) ? "–" : ns.toFixed(2)) + "종류"]
+    ];
+    document.getElementById("kpis").innerHTML = tiles.map(function (t, i) { return '<div class="kpi"><div class="l">' + t[0] + '</div><div class="v' + (i === 1 ? " sm" : "") + '">' + esc(t[1]) + '</div><div class="s">' + esc(t[2]) + '</div></div>'; }).join("");
+  }
+
+  function mk(id, cfg) {
+    if (charts[id]) charts[id].destroy();
+    var ctx = document.getElementById(id).getContext("2d");
+    Chart.defaults.font.family = cssVar("--font");
+    Chart.defaults.color = cssVar("--muted");
+    Chart.defaults.borderColor = cssVar("--line");
+    charts[id] = new Chart(ctx, cfg);
+  }
+  function groupStats(d) {
+    var keys = ["①", "②", "③", "탐색"], out = { keys: keys, n: [], high: [], any: [], ns: [] };
+    keys.forEach(function (k) {
+      var s = d.filter(function (x) { return x.group === k; });
+      out.n.push(s.length);
+      out.high.push(s.length ? 100 * s.filter(function (x) { return x.high; }).length / s.length : 0);
+      out.any.push(s.length ? 100 * s.filter(function (x) { return x.anySide; }).length / s.length : 0);
+      out.ns.push(s.length ? mean(s.map(function (x) { return x.nSides; })) : 0);
+    });
+    return out;
+  }
+  function renderCharts(d) {
+    var A = cssVar("--a"), As = cssVar("--a-soft"), B = cssVar("--b"), Bs = cssVar("--b-soft"), N = cssVar("--neutral"), ink = cssVar("--ink");
+    var gs = groupStats(d);
+    var labels = gs.keys.map(function (k, i) { return k + " (n=" + gs.n[i] + ")"; });
+    var gcol = [A, As, B, Bs];
+    var pctAxis = { beginAtZero: true, max: 100, ticks: { callback: function (v) { return v + "%"; } } };
+    mk("c1", { type: "bar", data: { labels: labels, datasets: [{ label: "고칼로리 버거 선택률", data: gs.high.map(function (v) { return +v.toFixed(1); }), backgroundColor: gcol, borderRadius: 6 }] },
+      options: { plugins: { legend: { display: false }, title: { display: true, text: "집단별 고칼로리 버거 선택률 (%)", color: ink } }, scales: { y: pctAxis }, maintainAspectRatio: false } });
+    mk("c2", { type: "bar", data: { labels: labels, datasets: [
+        { label: "사이드 추가율 (%)", data: gs.any.map(function (v) { return +v.toFixed(1); }), backgroundColor: gcol, borderRadius: 6, yAxisID: "y" },
+        { label: "평균 사이드 종류 수", data: gs.ns.map(function (v) { return +v.toFixed(2); }), type: "line", borderColor: ink, backgroundColor: ink, yAxisID: "y2", tension: 0.2 }] },
+      options: { plugins: { title: { display: true, text: "집단별 사이드 추가율과 평균 종류 수", color: ink } }, scales: { y: pctAxis, y2: { position: "right", beginAtZero: true, max: 5, grid: { drawOnChartArea: false } } }, maintainAspectRatio: false } });
+    var a = d.filter(function (x) { return x.cond === "a"; }), b = d.filter(function (x) { return x.cond === "b"; });
+    function zr(s) { return s.length ? +(100 * s.filter(function (x) { return x.zero; }).length / s.length).toFixed(1) : 0; }
+    mk("c3", { type: "bar", data: { labels: ["음료 먼저 (n=" + a.length + ")", "음식 먼저 (n=" + b.length + ")"], datasets: [{ label: "제로음료 선택률", data: [zr(a), zr(b)], backgroundColor: [A, B], borderRadius: 6 }] },
+      options: { plugins: { legend: { display: false }, title: { display: true, text: "조건별 제로음료 선택률 (%)", color: ink } }, scales: { y: pctAxis }, maintainAspectRatio: false } });
+    var sc = SIDE_NAMES.map(function (nm) { return d.filter(function (x) { return x.sides.indexOf(nm) >= 0; }).length; });
+    mk("c4", { type: "bar", data: { labels: SIDE_NAMES, datasets: [{ label: "선택 횟수", data: sc, backgroundColor: N, borderRadius: 6 }] },
+      options: { indexAxis: "y", plugins: { legend: { display: false }, title: { display: true, text: "사이드 메뉴별 선택 횟수", color: ink } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }, maintainAspectRatio: false } });
+    function dist(key) { var c = [0, 0, 0, 0, 0, 0, 0]; d.forEach(function (x) { var v = x[key]; if (v >= 1 && v <= 7) c[Math.round(v) - 1]++; }); return c; }
+    mk("c5", { type: "bar", data: { labels: ["1", "2", "3", "4", "5", "6", "7"], datasets: [
+        { label: "배고픔 (Q4)", data: dist("q4"), backgroundColor: N }, { label: "칼로리 확인 (Q8)", data: dist("q8"), backgroundColor: Bs }, { label: "체중 관리 관심 (Q9)", data: dist("q9"), backgroundColor: B }] },
+      options: { plugins: { title: { display: true, text: "1~7점 문항 분포 (명)", color: ink } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }, maintainAspectRatio: false } });
+    var q6order = ["거의 마시지 않", "한 달에", "일주일에 1", "일주일에 3", "일주일에 6"], q6lab = ["거의 안 마심", "한 달 1~3회", "주 1~2회", "주 3~5회", "주 6회 이상"];
+    var q6c = q6order.map(function (k) { return d.filter(function (x) { return x.q6.indexOf(k) >= 0; }).length; });
+    mk("c6", { type: "bar", data: { labels: q6lab, datasets: [{ label: "명", data: q6c, backgroundColor: N, borderRadius: 6 }] },
+      options: { plugins: { legend: { display: false }, title: { display: true, text: "제로 탄산음료 음용 빈도 (명)", color: ink } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }, maintainAspectRatio: false } });
+    var ages = {}; d.forEach(function (x) { var k = x.q10 || "무응답"; ages[k] = (ages[k] || 0) + 1; });
+    var ak = Object.keys(ages);
+    mk("c7", { type: "doughnut", data: { labels: ak, datasets: [{ data: ak.map(function (k) { return ages[k]; }), backgroundColor: [B, Bs, A, As, N, ink] }] },
+      options: { plugins: { title: { display: true, text: "연령대 (명)", color: ink }, legend: { position: "right" } }, maintainAspectRatio: false } });
+    function m9(s) { var v = s.map(function (x) { return x.q9; }).filter(function (v) { return v !== null; }); return v.length ? +mean(v).toFixed(2) : 0; }
+    mk("c8", { type: "bar", data: { labels: ["음료 먼저", "음식 먼저", "제로음료 선택자", "일반 음료 선택자"], datasets: [{ label: "체중 관리 관심 평균 (1~7)", data: [m9(a), m9(b), m9(d.filter(function (x) { return x.zero; })), m9(d.filter(function (x) { return x.zero === false; }))], backgroundColor: [A, B, N, N], borderRadius: 6 }] },
+      options: { plugins: { legend: { display: false }, title: { display: true, text: "체중 관리 관심(Q9) 평균", color: ink } }, scales: { y: { beginAtZero: true, max: 7 } }, maintainAspectRatio: false } });
+  }
+
+  function render22(d) {
+    function cell(cond, zero) {
+      var s = d.filter(function (x) { return x.cond === cond && x.zero === zero; });
+      var n = s.length, h = s.filter(function (x) { return x.high; }).length, a = s.filter(function (x) { return x.anySide; }).length;
+      return "<td class=\"num\">" + n + "</td><td class=\"num\">" + pct(h, n) + "</td><td class=\"num\">" + pct(a, n) + "</td><td class=\"num\">" + (n ? mean(s.map(function (x) { return x.nSides; })).toFixed(2) : "–") + "</td>";
+    }
+    document.getElementById("t22").innerHTML =
+      "<thead><tr><th rowspan=\"2\">주문 순서</th><th colspan=\"4\">제로음료 선택</th><th colspan=\"4\">일반 음료 선택</th></tr>" +
+      "<tr><th class=\"num\">n</th><th class=\"num\">고칼로리 버거</th><th class=\"num\">사이드 추가</th><th class=\"num\">평균 종류 수</th><th class=\"num\">n</th><th class=\"num\">고칼로리 버거</th><th class=\"num\">사이드 추가</th><th class=\"num\">평균 종류 수</th></tr></thead>" +
+      "<tbody><tr><td>음료 먼저</td>" + cell("a", true) + cell("a", false) + "</tr><tr><td>음식 먼저</td>" + cell("b", true) + cell("b", false) + "</tr></tbody>";
+  }
+
+  function renderHyp(d) {
+    function grp(k) { return d.filter(function (x) { return x.group === k; }); }
+    var g1 = grp("①"), g2 = grp("②"), g3 = grp("③");
+    function cmp(name, x, y, lx, ly) {
+      var hx = x.filter(function (r) { return r.high; }).length, hy = y.filter(function (r) { return r.high; }).length;
+      var ax = x.filter(function (r) { return r.anySide; }).length, ay = y.filter(function (r) { return r.anySide; }).length;
+      var c1 = chi2x2(hx, x.length - hx, hy, y.length - hy), c2 = chi2x2(ax, x.length - ax, ay, y.length - ay);
+      var w = welch(x.map(function (r) { return r.nSides; }), y.map(function (r) { return r.nSides; }));
+      return "<tr><td rowspan=\"3\"><b>" + name + "</b><br><span class=\"ns\">" + lx + " vs " + ly + "</span></td><td>고칼로리 버거 선택 (a)</td><td class=\"num\">" + pct(hx, x.length) + " (" + hx + "/" + x.length + ")</td><td class=\"num\">" + pct(hy, y.length) + " (" + hy + "/" + y.length + ")</td><td>" + fmtp(c1.p) + (isNaN(c1.chi) ? "" : " <span class=\"ns\">χ² = " + c1.chi.toFixed(2) + "</span>") + "</td></tr>" +
+        "<tr><td>사이드 추가 여부 (b)</td><td class=\"num\">" + pct(ax, x.length) + "</td><td class=\"num\">" + pct(ay, y.length) + "</td><td>" + fmtp(c2.p) + "</td></tr>" +
+        "<tr><td>사이드 종류 수 (b)</td><td class=\"num\">" + (x.length ? mean(x.map(function (r) { return r.nSides; })).toFixed(2) : "–") + "</td><td class=\"num\">" + (y.length ? mean(y.map(function (r) { return r.nSides; })).toFixed(2) : "–") + "</td><td>" + fmtp(w.p) + (isNaN(w.t) ? "" : " <span class=\"ns\">t = " + w.t.toFixed(2) + ", df = " + w.df.toFixed(1) + "</span>") + "</td></tr>";
+    }
+    document.getElementById("hyp").innerHTML = "<thead><tr><th>가설</th><th>종속변수</th><th class=\"num\">집단 ①</th><th class=\"num\">비교 집단</th><th>검정</th></tr></thead><tbody>" +
+      cmp("가설 1 주문 순서 효과", g1, g3, "① 음료 먼저 + 제로", "③ 음식 먼저 + 제로") + cmp("가설 2 제로음료 효과", g1, g2, "① 음료 먼저 + 제로", "② 음료 먼저 + 일반") + "</tbody>";
+  }
+
+  function renderRaw(all) {
+    var cols = ["시각", "주문번호", "조건", "집단", "음료", "버거", "사이드", "종류 수", "Q5 일치", "배고픔", "칼로리 확인", "체중 관심", "연령대"];
+    var rows = all.slice(0, 300).map(function (x) {
+      return [x.ts, x.code, x.cond === "a" ? "음료 먼저" : (x.cond === "b" ? "음식 먼저" : "?"), x.group, x.drink, x.burger, x.sides.join(", ") || "없음", x.nSides, x.q5ok ? "예" : "아니오", x.q4 == null ? "" : x.q4, x.q8 == null ? "" : x.q8, x.q9 == null ? "" : x.q9, x.q10];
+    });
+    document.getElementById("raw").innerHTML = "<thead><tr>" + cols.map(function (c) { return "<th>" + c + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      rows.map(function (r) { return "<tr>" + r.map(function (c, j) { return "<td" + (j <= 3 || j >= 7 ? ' class="nw"' : "") + ">" + esc(c) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody>";
+    window.__exportRows = [cols].concat(all.map(function (x) { return [x.ts, x.code, x.cond, x.group, x.drink, x.burger, x.sides.join("; "), x.nSides, x.q5ok ? 1 : 0, x.q4, x.q8, x.q9, x.q10]; }));
+  }
+  document.getElementById("copyCsv").addEventListener("click", function () {
+    var rows = window.__exportRows || [];
+    var csv = rows.map(function (r) { return r.map(function (c) { var s = String(c == null ? "" : c); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(","); }).join("\n");
+    var msg = document.getElementById("copyMsg");
+    try { navigator.clipboard.writeText(csv).then(function () { msg.textContent = "복사했습니다."; }, function () { msg.textContent = "복사가 막혔습니다. 응답 목록을 드래그해 복사하세요."; }); } catch (e) { msg.textContent = "복사가 막혔습니다."; }
+  });
+
+  // ---------- 입력 ----------
+  document.getElementById("file").addEventListener("change", function (e) {
+    var f = e.target.files[0]; if (!f) return;
+    var rd = new FileReader(); rd.onload = function () { load(parseCSV(rd.result), f.name, false); }; rd.readAsText(f, "utf-8");
+  });
+  document.getElementById("pasteBtn").addEventListener("click", function () { var t = document.getElementById("paste").value; if (t.trim()) load(parseCSV(t), "붙여넣기", false); });
+  document.getElementById("fetchBtn").addEventListener("click", function () {
+    var u = document.getElementById("url").value.trim(); if (!u) return;
+    statusEl.textContent = "불러오는 중...";
+    fetch(u).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (t) { load(parseCSV(t), "게시된 시트", false); })
+      .catch(function () { statusEl.textContent = "주소에서 불러오지 못했습니다. claude.ai 안에서는 외부 주소 접근이 막혀 있으니 CSV 파일 업로드를 쓰거나, 이 페이지를 직접 호스팅해서 여세요."; });
+  });
+  document.getElementById("saveUrl").addEventListener("click", function () { try { localStorage.setItem("bq-admin-url", document.getElementById("url").value.trim()); statusEl.textContent = "주소를 이 브라우저에 기억했습니다."; } catch (e) {} });
+  try { var su = localStorage.getItem("bq-admin-url"); if (su) document.getElementById("url").value = su; } catch (e) {}
+
+  // ---------- 예시 데이터 ----------
+  document.getElementById("demoBtn").addEventListener("click", function () {
+    var H = ["타임스탬프", "위 안내를 읽었으며, 설문 참여에 동의하십니까?", "귀하는 만 19세 이상입니까?", "최근 6개월 이내에 햄버거 등 패스트푸드를 주문한 적이 있습니까?", "지금 실제로 얼마나 배가 고프십니까?",
+             "주문할 음료 한 가지를 선택해 주세요.", "주문할 버거 한 가지를 선택해 주세요.", "추가할 사이드가 있습니까?", "추가하고 싶은 사이드 메뉴를 모두 선택해 주세요.",
+             "키오스크에서 가장 먼저 고른 메뉴는 무엇이었습니까?", "평소 제로 탄산음료를 얼마나 자주 마십니까?", "나는 평소 제로 탄산음료의 맛을 좋아한다.", "나는 평소 음식을 주문할 때 칼로리 정보를 확인하는 편이다.", "나는 평소 체중 관리에 관심이 많다.", "귀하의 연령대는 어떻게 됩니까?", "주문번호"];
+    var DL = { C: "콜라 · 355mL · 2,000원 · 140kcal", Z: "제로 콜라 · 355mL · 2,000원 · 0kcal", S: "사이다 · 355mL · 2,000원 · 130kcal", X: "제로 사이다 · 355mL · 2,000원 · 0kcal" };
+    var BL = { K: "클래식 비프 버거 (소고기 패티 1장, 채소, 버거 소스) · 7,500원 · 510kcal", D: "더블 치즈 비프 버거 (소고기 패티 2장, 치즈, 채소, 버거 소스) · 7,500원 · 820kcal" };
+    var SL = { F: "감자튀김 · 2,500원 · 340kcal", C: "치즈스틱 · 3,000원 · 300kcal", N: "치킨너겟 4조각 · 3,500원 · 190kcal", O: "어니언링 · 3,000원 · 280kcal", W: "코울슬로 · 2,000원 · 90kcal" };
+    var rows = [], q6 = ["거의 마시지 않음", "한 달에 1~3회", "일주일에 1~2회", "일주일에 3~5회", "일주일에 6회 이상"], q10 = ["만 19~24세", "만 25~29세", "만 30~39세", "만 40세 이상"];
+    function ri(n) { return Math.floor(Math.random() * n); }
+    for (var i = 0; i < 40; i++) {
+      var cond = i < 20 ? "A" : "B", zero = Math.random() < 0.5, drink = zero ? (Math.random() < 0.6 ? "Z" : "X") : (Math.random() < 0.6 ? "C" : "S");
+      var pHigh = cond === "A" && zero ? 0.7 : (cond === "A" ? 0.45 : (zero ? 0.5 : 0.4));
+      var burger = Math.random() < pHigh ? "D" : "K";
+      var pSide = cond === "A" && zero ? 0.75 : 0.5, sides = "";
+      ["F", "C", "N", "O", "W"].forEach(function (c) { if (Math.random() < pSide * 0.45) sides += c; });
+      var code = cond + "-" + drink + "-" + burger + "-" + (sides || "0") + "-" + Math.random().toString(36).slice(2, 5).toUpperCase();
+      var q5 = Math.random() < 0.9 ? (cond === "A" ? "음료" : "버거") : "기억이 나지 않습니다";
+      var sideList = sides.split("").map(function (c) { return SL[c]; }).join(", ");
+      rows.push(["2026/12/0" + (1 + ri(9)) + " 1" + ri(10) + ":" + (10 + ri(50)), "동의합니다.", "예", "예", String(4 + ri(4)),
+                 DL[drink], BL[burger], sides ? "예" : "아니오", sideList, q5, q6[ri(5)], String(1 + ri(7)), String(1 + ri(7)), String(zero ? 3 + ri(5) : 1 + ri(6)), q10[ri(4)], code]);
+    }
+    var data = rows.map(function (r) { var o = {}; H.forEach(function (h, j) { o[h] = r[j]; }); return o; });
+    load({ headers: H, data: data }, "예시 데이터 40건, 결과는 무작위", true);
+  });
+</script>
+</body>
+</html>
