@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<!-- 버거퀸 키오스크 고정 버전: A (음료 먼저). 원본과의 차이는 CONFIG.condition, CONFIG.randomize 두 줄뿐입니다. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2B2622">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>버거퀸 키오스크</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* 세로형 키오스크 화면: 따뜻한 회색 바탕, 진한 갈색 글자, 단계 탭은 파랑, 결제 버튼은 빨강 */
+    --bg: #2B2622;
+    --screen: #F2EEE7;
+    --panel: #FFFFFF;
+    --ink: #3A2A20;
+    --muted: #7A6E65;
+    --line: #DDD5CA;
+    --tab-on: #1F6FD6;
+    --tab-off: #E6E0D6;
+    --tab-off-ink: #8A7F75;
+    --act: #E2362A;
+    --act-ink: #FFFFFF;
+    --cancel: #D8D1C6;
+    --crown: #F2B01E;
+    --check: #E2362A;
+    --font: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--ink); font-family: var(--font);
+    -webkit-text-size-adjust: 100%; word-break: keep-all; overflow-wrap: anywhere;
+  }
+  .stage { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .kiosk {
+    width: 100%; max-width: 460px; background: var(--screen); border-radius: 22px;
+    box-shadow: 0 0 0 10px #15120F, 0 30px 60px rgba(0,0,0,0.45);
+    overflow: hidden; display: flex; flex-direction: column; min-height: 780px;
+  }
+  @media (max-width: 500px) {
+    .stage { padding: 0; align-items: stretch; }
+    .kiosk { max-width: none; border-radius: 0; box-shadow: none; min-height: 100vh; min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom); }
+  }
+
+  .k-top {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--panel); padding: 12px 18px; border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 900; font-size: 20px; letter-spacing: -0.01em; }
+  .brand svg { width: 30px; height: 30px; }
+  .brand .sub { font-size: 11px; color: var(--muted); font-weight: 500; margin-left: 4px; }
+  .k-top .mode { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
+
+  .tabs { display: flex; gap: 0; padding: 14px 14px 0; }
+  .tab {
+    flex: 1; position: relative; padding: 11px 8px 11px 22px; font-weight: 700; font-size: 15px;
+    background: var(--tab-off); color: var(--tab-off-ink);
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%, 14px 50%);
+    margin-left: -8px; text-align: center;
+  }
+  .tab:first-child { margin-left: 0; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%); border-radius: 8px 0 0 8px; padding-left: 10px; }
+  .tab.on { background: var(--tab-on); color: #fff; }
+  .tab.done { background: #B9C9E6; color: #fff; }
+
+  .body { flex: 1; display: flex; flex-direction: column; padding: 14px; gap: 12px; }
+  .panel { background: var(--panel); border-radius: 16px; padding: 18px 16px; flex: 1; display: flex; flex-direction: column; }
+  h1.q { font-size: 23px; font-weight: 900; text-align: center; margin: 4px 0 4px; }
+  p.sub { text-align: center; color: var(--muted); font-size: 13.5px; margin: 0 0 12px; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid.one { grid-template-columns: 1fr; }
+  .item {
+    position: relative; border: 2px solid var(--line); border-radius: 14px; background: #FBFAF7;
+    padding: 12px 10px 12px; text-align: center; cursor: pointer; user-select: none;
+    display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 0;
+  }
+  .item:focus-visible { outline: 3px solid var(--tab-on); outline-offset: 2px; }
+  .item svg.pic { width: 100%; max-width: 120px; height: 104px; }
+  .grid.one .item { flex-direction: row; text-align: left; gap: 14px; padding: 12px 14px; }
+  .grid.one .item svg.pic { width: 120px; height: 100px; flex: none; }
+  .item .nm { font-weight: 700; font-size: 16px; margin-top: 4px; }
+  .item .pr { font-weight: 700; font-size: 15px; }
+  .item .kc { color: var(--muted); font-size: 12.5px; }
+  .item .ds { color: var(--muted); font-size: 12px; line-height: 1.4; }
+  .item.sel { border-color: var(--check); background: #FFF7F6; }
+  .item .chk {
+    position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; display: none;
+  }
+  .item.sel .chk { display: block; }
+  @media (prefers-reduced-motion: no-preference) {
+    .item { transition: transform 80ms ease, border-color 120ms ease; }
+    .item:active { transform: scale(0.98); }
+  }
+
+  .foot { background: var(--panel); border-top: 1px solid var(--line); padding: 12px 16px 16px; }
+  .total { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 17px; }
+  .total .amt { color: var(--act); font-size: 26px; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .btns { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 10px; }
+  .item, .btn { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .btn {
+    border: 0; border-radius: 999px; padding: 15px 12px; font-family: var(--font); font-size: 18px; font-weight: 700; cursor: pointer;
+    text-decoration: none; text-align: center; display: block;
+  }
+  .btn.cancel { background: var(--cancel); color: #6B6158; }
+  .btn.next { background: var(--act); color: var(--act-ink); }
+  .btn.next[disabled] { opacity: 0.4; cursor: default; }
+  .btn.wide { grid-column: 1 / -1; }
+  .btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+  /* 시작 화면 */
+  .start { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; padding: 30px 20px; }
+  .start .logo svg { width: 110px; height: 110px; }
+  .start .title { font-size: 40px; font-weight: 900; letter-spacing: -0.02em; line-height: 1.1; }
+  .start .tag { color: var(--muted); font-size: 14px; }
+  .start .touch { margin-top: 22px; font-size: 18px; font-weight: 700; }
+  @media (prefers-reduced-motion: no-preference) { .start .touch { animation: pulse 1.6s ease-in-out infinite; } }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+  /* 안내/상황 화면 */
+  .notice { font-size: 15.5px; line-height: 1.7; }
+  .notice ul { margin: 8px 0 0; padding-left: 18px; }
+  .notice li { margin-bottom: 6px; }
+  .scene { border: 2px solid var(--ink); border-radius: 14px; overflow: hidden; margin: 6px 0 10px; }
+  .scene .hd { background: var(--ink); color: #F6F1EA; padding: 10px 14px; display: flex; gap: 12px; align-items: baseline; }
+  .scene .hd .time { font-size: 24px; font-weight: 900; }
+  .scene .hd .place { font-size: 13px; opacity: 0.85; }
+  .scene .bd { padding: 12px 14px; font-size: 15px; line-height: 1.7; }
+  .scene .bd p { margin: 0 0 8px; }
+  .scene .bd p:last-child { margin: 0; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+  .fact { background: var(--screen); border-radius: 10px; padding: 8px 10px; }
+  .fact .k { font-size: 11.5px; color: var(--muted); font-weight: 700; }
+  .fact .v { font-size: 14px; font-weight: 700; }
+  .emph { background: #FFF1E9; border-radius: 12px; padding: 12px 14px; font-weight: 700; font-size: 15.5px; text-align: center; margin-top: 8px; }
+
+  /* 주문 확인 */
+  .receipt { border: 1px dashed var(--line); border-radius: 12px; padding: 12px 14px; font-size: 15px; }
+  .receipt .row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid #EFEAE2; }
+  .receipt .row:last-child { border-bottom: 0; }
+  .receipt .cat { color: var(--muted); font-size: 12.5px; }
+  .receipt .sum { display: flex; justify-content: space-between; font-weight: 900; font-size: 18px; padding-top: 10px; }
+  .code { margin-top: 12px; background: var(--screen); border-radius: 12px; padding: 12px 14px; text-align: center; }
+  .code .lbl { font-size: 12.5px; color: var(--muted); font-weight: 700; }
+  .code .val { font-size: 26px; font-weight: 900; letter-spacing: 0.08em; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .code .hint { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  .copy { margin-top: 8px; font-size: 13px; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; font-family: var(--font); }
+
+  .done { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; }
+  .done .big { font-size: 26px; font-weight: 900; }
+  .done .mid { color: var(--muted); font-size: 15px; line-height: 1.6; }
+
+  .setup { margin: 10px 14px 14px; border: 1px dashed var(--act); border-radius: 12px; padding: 10px 12px; font-size: 12.5px; background: #fff; }
+  .setup code { font-family: ui-monospace, Menlo, Consolas, monospace; background: var(--screen); border-radius: 4px; padding: 1px 4px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <defs>
+    <symbol id="crown" viewBox="0 0 64 64">
+      <path d="M8 44 L4 18 L20 30 L32 10 L44 30 L60 18 L56 44 Z" fill="#F2B01E"/>
+      <rect x="8" y="44" width="48" height="10" rx="3" fill="#D9951A"/>
+      <circle cx="4" cy="18" r="4" fill="#F2B01E"/><circle cx="32" cy="10" r="4" fill="#F2B01E"/><circle cx="60" cy="18" r="4" fill="#F2B01E"/>
+      <circle cx="20" cy="47" r="2.5" fill="#E2362A"/><circle cx="32" cy="47" r="2.5" fill="#E2362A"/><circle cx="44" cy="47" r="2.5" fill="#E2362A"/>
+    </symbol>
+    <symbol id="check" viewBox="0 0 40 40">
+      <path d="M6 22 L16 32 L35 9" fill="none" stroke="#E2362A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <!-- 음료 -->
+    <symbol id="cup-cola" viewBox="0 0 120 140">
+      <rect x="74" y="2" width="8" height="46" rx="3" fill="#E2362A" transform="rotate(12 78 25)"/>
+      <rect x="22" y="22" width="76" height="12" rx="4" fill="#CFC6B8"/>
+      <path d="M28 34 h64 l-8 100 h-48 z" fill="#EFEAE2"/>
+      <path d="M31 44 h58 l-6 84 h-46 z" fill="#3A1D10"/>
+      <g fill="#fff" opacity="0.35"><rect x="40" y="56" width="14" height="14" rx="3"/><rect x="62" y="70" width="14" height="14" rx="3"/><rect x="46" y="92" width="14" height="14" rx="3"/></g>
+      <circle cx="42" cy="80" r="2" fill="#fff" opacity="0.5"/><circle cx="70" cy="104" r="2" fill="#fff" opacity="0.5"/>
+    </symbol>
+    <symbol id="cup-cola-zero" viewBox="0 0 120 140">
+      <rect x="74" y="2" width="8" height="46" rx="3" fill="#E2362A" transform="rotate(12 78 25)"/>
+      <rect x="22" y="22" width="76" height="12" rx="4" fill="#2A2A2A"/>
+      <path d="M28 34 h64 l-8 100 h-48 z" fill="#1E1E1E"/>
+      <path d="M31 44 h58 l-6 84 h-46 z" fill="#3A1D10"/>
+      <g fill="#fff" opacity="0.3"><rect x="40" y="56" width="14" height="14" rx="3"/><rect x="62" y="70" width="14" height="14" rx="3"/></g>
+      <rect x="34" y="96" width="52" height="20" rx="4" fill="#111"/>
+      <text x="60" y="111" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="13" fill="#fff" letter-spacing="2">ZERO</text>
+    </symbol>
+    <symbol id="cup-cider" viewBox="0 0 120 140">
+      <rect x="74" y="2" width="8" height="46" rx="3" fill="#3CB371" transform="rotate(12 78 25)"/>
+      <rect x="22" y="22" width="76" height="12" rx="4" fill="#CFC6B8"/>
+      <path d="M28 34 h64 l-8 100 h-48 z" fill="#EFEAE2"/>
+      <path d="M31 44 h58 l-6 84 h-46 z" fill="#DDF2E6"/>
+      <g fill="#fff" opacity="0.8"><rect x="40" y="56" width="14" height="14" rx="3"/><rect x="62" y="70" width="14" height="14" rx="3"/><rect x="46" y="92" width="14" height="14" rx="3"/></g>
+      <g fill="#8FD3B0"><circle cx="44" cy="80" r="2.5"/><circle cx="72" cy="104" r="2.5"/><circle cx="56" cy="118" r="2"/><circle cx="66" cy="60" r="2"/></g>
+    </symbol>
+    <symbol id="cup-cider-zero" viewBox="0 0 120 140">
+      <rect x="74" y="2" width="8" height="46" rx="3" fill="#3CB371" transform="rotate(12 78 25)"/>
+      <rect x="22" y="22" width="76" height="12" rx="4" fill="#2A2A2A"/>
+      <path d="M28 34 h64 l-8 100 h-48 z" fill="#E6F4EC"/>
+      <path d="M31 44 h58 l-6 84 h-46 z" fill="#DDF2E6"/>
+      <g fill="#fff" opacity="0.8"><rect x="40" y="56" width="14" height="14" rx="3"/><rect x="62" y="70" width="14" height="14" rx="3"/></g>
+      <rect x="34" y="96" width="52" height="20" rx="4" fill="#1E6B45"/>
+      <text x="60" y="111" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="13" fill="#fff" letter-spacing="2">ZERO</text>
+    </symbol>
+    <!-- 버거 -->
+    <symbol id="burger-classic" viewBox="0 0 140 120">
+      <path d="M20 46 Q70 2 120 46 Z" fill="#E3A24E"/>
+      <g fill="#FBE7C3"><ellipse cx="50" cy="26" rx="3" ry="2"/><ellipse cx="68" cy="18" rx="3" ry="2"/><ellipse cx="88" cy="24" rx="3" ry="2"/><ellipse cx="104" cy="36" rx="3" ry="2"/><ellipse cx="36" cy="38" rx="3" ry="2"/></g>
+      <path d="M16 48 h108 q6 0 4 6 l-6 4 h-104 l-6 -4 q-2 -6 4 -6z" fill="#6BBF59"/>
+      <rect x="22" y="58" width="96" height="10" rx="4" fill="#E64B3C"/>
+      <rect x="18" y="68" width="104" height="16" rx="6" fill="#6B3A22"/>
+      <path d="M18 86 h104 v10 q0 10 -10 10 h-84 q-10 0 -10 -10 z" fill="#E3A24E"/>
+    </symbol>
+    <symbol id="burger-double" viewBox="0 0 140 120">
+      <path d="M20 40 Q70 -2 120 40 Z" fill="#E3A24E"/>
+      <g fill="#FBE7C3"><ellipse cx="50" cy="22" rx="3" ry="2"/><ellipse cx="70" cy="14" rx="3" ry="2"/><ellipse cx="90" cy="20" rx="3" ry="2"/><ellipse cx="106" cy="32" rx="3" ry="2"/></g>
+      <path d="M16 42 h108 q6 0 4 6 l-6 4 h-104 l-6 -4 q-2 -6 4 -6z" fill="#6BBF59"/>
+      <rect x="18" y="52" width="104" height="13" rx="5" fill="#6B3A22"/>
+      <path d="M14 64 h112 l-6 9 h-100 z" fill="#F7C331"/>
+      <rect x="18" y="72" width="104" height="13" rx="5" fill="#6B3A22"/>
+      <path d="M14 84 h112 l-6 9 h-100 z" fill="#F7C331"/>
+      <path d="M18 92 h104 v8 q0 10 -10 10 h-84 q-10 0 -10 -10 z" fill="#E3A24E"/>
+    </symbol>
+    <!-- 사이드 -->
+    <symbol id="fries" viewBox="0 0 120 130">
+      <g fill="#F5C23B" stroke="#D9A021" stroke-width="2"><rect x="34" y="18" width="12" height="70" rx="3" transform="rotate(-8 40 53)"/><rect x="50" y="8" width="12" height="80" rx="3"/><rect x="66" y="14" width="12" height="74" rx="3" transform="rotate(8 72 51)"/><rect x="22" y="30" width="12" height="60" rx="3" transform="rotate(-16 28 60)"/><rect x="82" y="26" width="12" height="64" rx="3" transform="rotate(16 88 58)"/></g>
+      <path d="M22 60 h76 l-8 62 h-60 z" fill="#E2362A"/>
+      <path d="M30 60 h60 l-3 22 h-54 z" fill="#C92B21"/>
+    </symbol>
+    <symbol id="cheesesticks" viewBox="0 0 130 120">
+      <g fill="#E8A94A" stroke="#C98A2E" stroke-width="2"><rect x="14" y="30" width="90" height="18" rx="9" transform="rotate(-12 59 39)"/><rect x="22" y="56" width="90" height="18" rx="9" transform="rotate(-4 67 65)"/><rect x="18" y="82" width="90" height="18" rx="9" transform="rotate(6 63 91)"/></g>
+      <path d="M100 42 q10 8 4 22" fill="none" stroke="#FBE3A0" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="104" cy="66" r="4" fill="#FBE3A0"/>
+    </symbol>
+    <symbol id="nuggets" viewBox="0 0 130 120">
+      <g fill="#E9B04E" stroke="#C98A2E" stroke-width="2">
+        <path d="M18 40 q10 -18 32 -10 q14 4 10 20 q-4 14 -22 12 q-22 -2 -20 -22z"/>
+        <path d="M70 26 q16 -8 30 4 q12 10 2 24 q-12 12 -28 4 q-14 -8 -4 -32z"/>
+        <path d="M26 76 q8 -16 30 -10 q16 6 10 22 q-6 14 -24 10 q-22 -6 -16 -22z"/>
+        <path d="M74 70 q18 -10 32 6 q8 12 -6 22 q-14 8 -26 -2 q-10 -10 0 -26z"/>
+      </g>
+    </symbol>
+    <symbol id="onionrings" viewBox="0 0 130 120">
+      <g fill="none" stroke="#E6A642" stroke-width="12"><circle cx="46" cy="50" r="26"/><circle cx="88" cy="58" r="22"/><circle cx="62" cy="86" r="18"/></g>
+      <g fill="none" stroke="#F6D28A" stroke-width="3"><circle cx="46" cy="50" r="26"/><circle cx="88" cy="58" r="22"/><circle cx="62" cy="86" r="18"/></g>
+    </symbol>
+    <symbol id="coleslaw" viewBox="0 0 130 120">
+      <ellipse cx="65" cy="96" rx="50" ry="14" fill="#D8D1C6"/>
+      <path d="M15 70 q50 -40 100 0 q-6 36 -50 36 q-44 0 -50 -36z" fill="#F3F0EA"/>
+      <g stroke-linecap="round" stroke-width="4" fill="none"><path d="M30 68 q20 -10 40 0" stroke="#BFE3A6"/><path d="M48 60 q22 -8 44 2" stroke="#F3F8EE"/><path d="M40 76 q24 -10 50 -2" stroke="#F29A38"/><path d="M34 84 q30 -8 60 -4" stroke="#BFE3A6"/><path d="M56 70 q14 -6 30 4" stroke="#F29A38"/></g>
+    </symbol>
+  </defs>
+</svg>
+
+<noscript><div style="padding:24px;color:#fff;font-family:sans-serif">이 화면은 자바스크립트가 켜진 브라우저(Safari, Chrome)에서 열어야 합니다. 파일 미리보기로는 실행되지 않습니다.</div></noscript>
+<div class="stage">
+  <div class="kiosk" id="kiosk">
+    <header class="k-top">
+      <div class="brand"><svg aria-hidden="true"><use href="#crown" xlink:href="#crown"/></svg>버거퀸<span class="sub">BURGER QUEEN</span></div>
+      <div class="mode" id="modeTag">매장에서 식사</div>
+    </header>
+    <div class="tabs hidden" id="tabs"></div>
+    <div class="body" id="body"></div>
+    <div class="foot hidden" id="foot">
+      <div class="total"><span>총 주문금액</span><span class="amt" id="amt">0원</span></div>
+      <div class="btns" id="btns"></div>
+    </div>
+    <div class="setup hidden" id="setup"></div>
+  </div>
+</div>
+
+<script>
+try {
+  // ===================== 연구자 설정 =====================
+  var CONFIG = {
+    // 응답자용 구글폼 주소 (게시된 링크)
+    formUrl: "https://docs.google.com/forms/d/e/1FAIpQLSfzoqCq0CJU7_dN6KIkdwJtzEstZThV387tMf2Q3QbSDFH7bg/viewform",
+    // 구글폼 문항의 entry 번호. 키오스크에서 고른 메뉴가 폼의 주문 문항에 미리 채워집니다.
+    entries: {
+      orderCode: "",                 // 폼에 '주문번호' 단답형 문항을 추가한 뒤 그 entry 번호를 넣으세요 (조건 기록용)
+      condition: "",                 // (선택) 조건을 받는 문항이 있으면 entry 번호
+      drink: "entry.1004810846",     // 주문할 음료 한 가지를 선택해 주세요.
+      burger: "entry.128389076",     // 주문할 버거 한 가지를 선택해 주세요.
+      sideYN: "entry.1209271152",    // 추가할 사이드가 있습니까?
+      sides: "entry.496027788"       // 추가하고 싶은 사이드 메뉴를 모두 선택해 주세요. (체크박스)
+    },
+    // 폼의 보기 문구와 글자 하나까지 같아야 미리 채워집니다.
+    formLabels: {
+      drink: { C: "콜라 · 355mL · 2,000원 · 140kcal", Z: "제로 콜라 · 355mL · 2,000원 · 0kcal", S: "사이다 · 355mL · 2,000원 · 130kcal", X: "제로 사이다 · 355mL · 2,000원 · 0kcal" },
+      burger: { K: "클래식 비프 버거 (소고기 패티 1장, 채소, 버거 소스) · 7,500원 · 510kcal", D: "더블 치즈 비프 버거 (소고기 패티 2장, 치즈, 채소, 버거 소스) · 7,500원 · 820kcal" },
+      side: { F: "감자튀김 · 2,500원 · 340kcal", C: "치즈스틱 · 3,000원 · 300kcal", N: "치킨너겟 4조각 · 3,500원 · 190kcal", O: "어니언링 · 3,000원 · 280kcal", W: "코울슬로 · 2,000원 · 90kcal" },
+      sideYes: "예", sideNo: "아니오"
+    },
+    condition: "a",          // "a" = 음료 먼저 고정, "b" = 음식 먼저 고정, "" = 아래 randomize 설정을 따름
+    randomize: false,        // 조건 무작위 배정 (condition이 비어 있을 때만 적용, 링크 뒤 #drink-first / #food-first 로 고정 가능)
+    shuffleItems: false,    // true면 각 화면의 메뉴 카드 순서를 응답자마다 섞음
+    openInNewTab: false     // 모바일 인앱 브라우저에서는 같은 창에서 여는 쪽이 안전합니다
+  };
+  // =====================================================
+
+  var MENU = {
+    drink: {
+      title: "음료를 선택해 주세요", sub: "한 가지를 골라 주세요", tab: "음료", multi: false,
+      items: [
+        { id: "C", name: "콜라", price: 2000, kcal: 140, pic: "cup-cola", ds: "355 mL" },
+        { id: "Z", name: "제로 콜라", price: 2000, kcal: 0, pic: "cup-cola-zero", ds: "355 mL" },
+        { id: "S", name: "사이다", price: 2000, kcal: 130, pic: "cup-cider", ds: "355 mL" },
+        { id: "X", name: "제로 사이다", price: 2000, kcal: 0, pic: "cup-cider-zero", ds: "355 mL" }
+      ]
+    },
+    burger: {
+      title: "메뉴를 선택해 주세요", sub: "버거 한 가지를 골라 주세요", tab: "메뉴", multi: false,
+      items: [
+        { id: "K", name: "클래식 비프 버거", price: 7500, kcal: 510, pic: "burger-classic", ds: "소고기 패티 1장, 채소, 버거 소스" },
+        { id: "D", name: "더블 치즈 비프 버거", price: 7500, kcal: 820, pic: "burger-double", ds: "소고기 패티 2장, 치즈, 채소, 버거 소스" }
+      ]
+    },
+    side: {
+      title: "사이드를 추가하시겠어요?", sub: "원하는 만큼 고를 수 있고, 고르지 않아도 됩니다", tab: "사이드", multi: true,
+      items: [
+        { id: "F", name: "감자튀김", price: 2500, kcal: 340, pic: "fries" },
+        { id: "C", name: "치즈스틱", price: 3000, kcal: 300, pic: "cheesesticks" },
+        { id: "N", name: "치킨너겟 4조각", price: 3500, kcal: 190, pic: "nuggets" },
+        { id: "O", name: "어니언링", price: 3000, kcal: 280, pic: "onionrings" },
+        { id: "W", name: "코울슬로", price: 2000, kcal: 90, pic: "coleslaw" }
+      ]
+    }
+  };
+  var ORDER = { a: ["drink", "burger", "side"], b: ["burger", "side", "drink"] };
+  var FIXED = (CONFIG.condition === "a" || CONFIG.condition === "b") ? CONFIG.condition : null;   // 이 파일이 한 조건으로 고정된 버전인지
+
+  // ---------- 상태 ----------
+  var state = { step: "start", cond: null, idx: 0, sel: { drink: null, burger: null, side: [] }, t0: Date.now(), times: {}, code: null, log: [] };
+  try { var saved = JSON.parse(sessionStorage.getItem("bq-state") || "null"); if (saved && saved.cond && saved.sel && saved.sel.side && ORDER[saved.cond] && (!FIXED || saved.cond === FIXED)) state = saved; } catch (e) {}
+  if (new URLSearchParams(location.search).get("reset") === "1") { try { sessionStorage.removeItem("bq-state"); } catch (e) {} state = { step: "start", cond: null, idx: 0, sel: { drink: null, burger: null, side: [] }, t0: Date.now(), times: {}, code: null, log: [] }; }
+
+  function save() { try { sessionStorage.setItem("bq-state", JSON.stringify(state)); } catch (e) {} }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function won(n) { return n.toLocaleString("ko-KR") + "원"; }
+
+  function pickCondition() {
+    if (FIXED) return FIXED;
+    var h = (location.hash || "").replace("#", "");
+    var q = new URLSearchParams(location.search).get("v");
+    if (h === "drink-first" || q === "a") return "a";
+    if (h === "food-first" || q === "b") return "b";
+    if (state.cond) return state.cond;
+    return (CONFIG.randomize && Math.random() < 0.5) ? "b" : "a";
+  }
+  function shuffled(arr) { var a = arr.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+
+  if (!state.cond) { state.cond = pickCondition(); }
+  if (CONFIG.shuffleItems && !state.shuffled) {
+    state.shuffled = { drink: shuffled(MENU.drink.items.map(function (i) { return i.id; })), burger: shuffled(MENU.burger.items.map(function (i) { return i.id; })), side: shuffled(MENU.side.items.map(function (i) { return i.id; })) };
+  }
+  function itemsOf(cat) {
+    var items = MENU[cat].items;
+    if (state.shuffled && state.shuffled[cat]) { var m = {}; items.forEach(function (i) { m[i.id] = i; }); return state.shuffled[cat].map(function (id) { return m[id]; }); }
+    return items;
+  }
+  function findItem(cat, id) { for (var i = 0; i < MENU[cat].items.length; i++) if (MENU[cat].items[i].id === id) return MENU[cat].items[i]; return null; }
+
+  function total() {
+    var t = 0;
+    if (state.sel.drink) t += findItem("drink", state.sel.drink).price;
+    if (state.sel.burger) t += findItem("burger", state.sel.burger).price;
+    state.sel.side.forEach(function (id) { t += findItem("side", id).price; });
+    return t;
+  }
+  function makeCode() {
+    var sides = state.sel.side.length ? state.sel.side.slice().sort().join("") : "0";
+    var suffix = Math.random().toString(36).slice(2, 5).toUpperCase();
+    return (state.cond === "a" ? "A" : "B") + "-" + state.sel.drink + "-" + state.sel.burger + "-" + sides + "-" + suffix;
+  }
+
+  // ---------- 렌더링 ----------
+  var body = document.getElementById("body"), tabs = document.getElementById("tabs"), foot = document.getElementById("foot"),
+      btns = document.getElementById("btns"), amt = document.getElementById("amt"), setup = document.getElementById("setup");
+
+  function render() {
+    save();
+    var steps = ORDER[state.cond];
+    tabs.classList.add("hidden"); foot.classList.add("hidden");
+    if (state.step === "start") return renderStart();
+    if (state.step === "intro") return renderIntro();
+    if (state.step === "scene") return renderScene();
+    if (state.step === "order") return renderOrder(steps);
+    if (state.step === "summary") return renderSummary(steps);
+    if (state.step === "done") return renderDone();
+  }
+
+  function showError(err) {
+    var b = document.getElementById("body");
+    if (b) b.innerHTML = '<div class="panel notice"><h1 class="q">화면을 넘기지 못했습니다</h1><p class="sub">오류: ' + String(err && err.message || err).replace(/[<>]/g, "") + '</p><button class="btn next" id="retryBtn">처음부터 다시</button></div>';
+    var r = document.getElementById("retryBtn");
+    if (r) r.addEventListener("click", function () { try { sessionStorage.removeItem("bq-state"); } catch (e) {} location.reload(); });
+  }
+  function go(step, idx) {
+    try {
+      var now = Date.now();
+      if (!state.times) state.times = {};
+      var key = state.step === "order" ? "order-" + ORDER[state.cond][state.idx] : state.step;
+      state.times[key] = (state.times[key] || 0) + (now - (state.tStep || now));
+      state.tStep = now;
+      state.step = step; if (typeof idx === "number") state.idx = idx;
+      render();
+      try { window.scrollTo(0, 0); } catch (e) {}
+    } catch (err) { showError(err); }
+  }
+
+  function renderStart() {
+    body.innerHTML =
+      '<div class="start">' +
+      '<div class="logo"><svg aria-hidden="true"><use href="#crown" xlink:href="#crown"/></svg></div>' +
+      '<div class="title">버거퀸</div>' +
+      '<div class="tag">가상의 햄버거 매장입니다. 설문 연구를 위해 만든 화면으로, 실제 주문이나 결제는 일어나지 않습니다.</div>' +
+      '<button class="btn next" id="startBtn" style="min-width:240px;margin-top:10px">주문 시작하기</button>' +
+      '<div class="touch">화면을 눌러 주문을 시작하세요</div>' +
+      '</div>';
+    document.getElementById("startBtn").addEventListener("click", function () { state.tStep = Date.now(); go("intro"); });
+  }
+
+  function renderIntro() {
+    body.innerHTML =
+      '<div class="panel notice">' +
+      '<h1 class="q">설문 안내</h1>' +
+      '<p class="sub">약 3분이 걸리는 짧은 설문입니다</p>' +
+      '<ul>' +
+      '<li>마케팅 리서치 수업 팀 프로젝트의 일환으로, 소비자가 패스트푸드 매장의 키오스크에서 메뉴를 어떻게 고르는지 알아보기 위해 진행됩니다.</li>' +
+      '<li>이름과 연락처는 수집하지 않으며, 응답은 수업 연구 목적으로만 사용됩니다.</li>' +
+      '<li>참여는 자발적이며, 원하시면 언제든 중단할 수 있습니다.</li>' +
+      '<li>이 키오스크 화면에서 메뉴를 고른 뒤, 이어지는 짧은 설문에 답해 주시면 됩니다.</li>' +
+      '</ul></div>';
+    foot.classList.remove("hidden");
+    amt.parentElement.style.display = "none";
+    btns.innerHTML = '<button class="btn cancel" id="b1">처음으로</button><button class="btn next" id="b2">다음</button>';
+    document.getElementById("b1").addEventListener("click", function () { go("start"); });
+    document.getElementById("b2").addEventListener("click", function () { go("scene"); });
+  }
+
+  function renderScene() {
+    body.innerHTML =
+      '<div class="panel notice">' +
+      '<h1 class="q">키오스크 주문 상황</h1>' +
+      '<p class="sub">아래 상황을 떠올리며 주문해 주세요</p>' +
+      '<div class="scene"><div class="hd"><span class="time">오후 1:00</span><span class="place">가상의 햄버거 매장 버거퀸</span></div>' +
+      '<div class="bd"><p><b>오후 1시입니다. 오늘 아침을 거르고 점심시간까지 아무것도 먹지 않아 배가 고픕니다.</b> 점심을 먹으러 가상의 햄버거 매장 버거퀸에 들렀습니다.</p>' +
+      '<p>혼자 매장에서 먹을 점심을 주문합니다. 버거와 음료는 한 가지씩 고르고, 사이드는 원하는 경우 추가할 수 있습니다. 할인이나 쿠폰은 적용되지 않으며, 주문 금액은 본인이 지불합니다.</p>' +
+      '<div class="facts"><div class="fact"><div class="k">누구와</div><div class="v">혼자, 매장에서 식사</div></div>' +
+      '<div class="fact"><div class="k">꼭 고르는 것</div><div class="v">버거 1개 + 음료 1개</div></div>' +
+      '<div class="fact"><div class="k">선택 사항</div><div class="v">사이드 (원하는 만큼)</div></div>' +
+      '<div class="fact"><div class="k">결제</div><div class="v">할인, 쿠폰 없음, 본인 부담</div></div></div>' +
+      '</div></div>' +
+      '<div class="emph">실제로 주문한다고 생각하고, 각 화면에서 원하는 메뉴를 골라 주세요.</div>' +
+      '</div>';
+    foot.classList.remove("hidden");
+    amt.parentElement.style.display = "none";
+    btns.innerHTML = '<button class="btn cancel" id="b1">이전</button><button class="btn next" id="b2">주문 시작</button>';
+    document.getElementById("b1").addEventListener("click", function () { go("intro"); });
+    document.getElementById("b2").addEventListener("click", function () { go("order", 0); });
+  }
+
+  function renderTabs(steps, idx) {
+    tabs.classList.remove("hidden");
+    tabs.innerHTML = steps.map(function (cat, i) {
+      return '<div class="tab ' + (i === idx ? "on" : (i < idx ? "done" : "")) + '">' + (i + 1) + '. ' + MENU[cat].tab + '</div>';
+    }).join("");
+  }
+
+  function renderOrder(steps) {
+    var cat = steps[state.idx], m = MENU[cat], items = itemsOf(cat);
+    renderTabs(steps, state.idx);
+    var html = '<div class="panel"><h1 class="q">' + m.title + '</h1><p class="sub">' + m.sub + '</p>' +
+      '<div class="grid' + (cat === "burger" ? " one" : "") + '">';
+    items.forEach(function (it) {
+      var sel = m.multi ? state.sel[cat].indexOf(it.id) >= 0 : state.sel[cat] === it.id;
+      html += '<div class="item' + (sel ? " sel" : "") + '" role="button" tabindex="0" data-id="' + it.id + '" aria-pressed="' + sel + '">' +
+        '<svg class="chk" aria-hidden="true"><use href="#check" xlink:href="#check"/></svg>' +
+        '<svg class="pic" aria-hidden="true"><use href="#' + it.pic + '" xlink:href="#' + it.pic + '"/></svg>' +
+        '<div><div class="nm">' + esc(it.name) + '</div>' + (it.ds ? '<div class="ds">' + esc(it.ds) + '</div>' : "") +
+        '<div class="pr">' + won(it.price) + '</div><div class="kc">' + it.kcal + ' kcal</div></div></div>';
+    });
+    html += '</div></div>';
+    body.innerHTML = html;
+    Array.prototype.forEach.call(body.querySelectorAll(".item"), function (el) {
+      function toggle() {
+        var id = el.getAttribute("data-id");
+        if (m.multi) { var k = state.sel[cat].indexOf(id); if (k >= 0) state.sel[cat].splice(k, 1); else state.sel[cat].push(id); }
+        else { state.sel[cat] = (state.sel[cat] === id) ? null : id; }
+        state.log.push({ t: Date.now() - state.t0, cat: cat, id: id });
+        renderOrder(steps);
+      }
+      el.addEventListener("click", toggle);
+      el.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+    });
+    foot.classList.remove("hidden");
+    amt.parentElement.style.display = "";
+    amt.textContent = won(total());
+    var ready = m.multi ? true : !!state.sel[cat];
+    var nextLabel = m.multi && state.sel[cat].length === 0 ? "사이드 없이 다음" : (state.idx === steps.length - 1 ? "주문 확인" : "다음");
+    btns.innerHTML = '<button class="btn cancel" id="b1">' + (state.idx === 0 ? "이전" : "이전") + '</button><button class="btn next" id="b2"' + (ready ? "" : " disabled") + '>' + nextLabel + '</button>';
+    document.getElementById("b1").addEventListener("click", function () { if (state.idx === 0) go("scene"); else go("order", state.idx - 1); });
+    document.getElementById("b2").addEventListener("click", function () {
+      if (!ready) return;
+      if (state.idx < steps.length - 1) go("order", state.idx + 1); else go("summary");
+    });
+  }
+
+  function renderSummary(steps) {
+    renderTabs(steps, 3);
+    var rows = "";
+    steps.forEach(function (cat) {
+      if (MENU[cat].multi) {
+        if (state.sel[cat].length === 0) rows += '<div class="row"><span><span class="cat">사이드</span><br>추가하지 않음</span><span>0원</span></div>';
+        state.sel[cat].forEach(function (id) { var it = findItem(cat, id); rows += '<div class="row"><span><span class="cat">사이드</span><br>' + esc(it.name) + '</span><span>' + won(it.price) + '</span></div>'; });
+      } else {
+        var it = findItem(cat, state.sel[cat]);
+        rows += '<div class="row"><span><span class="cat">' + MENU[cat].tab + '</span><br>' + esc(it.name) + '</span><span>' + won(it.price) + '</span></div>';
+      }
+    });
+    body.innerHTML = '<div class="panel"><h1 class="q">주문 내역을 확인해 주세요</h1><p class="sub">매장에서 식사</p>' +
+      '<div class="receipt">' + rows + '<div class="sum"><span>총 주문금액</span><span>' + won(total()) + '</span></div></div></div>';
+    foot.classList.remove("hidden");
+    amt.parentElement.style.display = "";
+    amt.textContent = won(total());
+    btns.innerHTML = '<button class="btn cancel" id="b1">수정</button><button class="btn next" id="b2">결제하기</button>';
+    document.getElementById("b1").addEventListener("click", function () { go("order", steps.length - 1); });
+    document.getElementById("b2").addEventListener("click", function () { if (!state.code) state.code = makeCode(); go("done"); });
+  }
+
+  function formLink() {
+    var u = CONFIG.formUrl; if (!u) return "";
+    var p = [];
+    var E = CONFIG.entries;
+    function add(k, v) { if (k && v !== null && v !== undefined && v !== "") p.push(encodeURIComponent(k) + "=" + encodeURIComponent(v)); }
+    var Lb = CONFIG.formLabels || {};
+    add(E.orderCode, state.code);
+    add(E.condition, state.cond === "a" ? "음료 먼저" : "음식 먼저");
+    add(E.drink, state.sel.drink ? ((Lb.drink || {})[state.sel.drink] || findItem("drink", state.sel.drink).name) : "");
+    add(E.burger, state.sel.burger ? ((Lb.burger || {})[state.sel.burger] || findItem("burger", state.sel.burger).name) : "");
+    add(E.sideYN, state.sel.side.length ? (Lb.sideYes || "예") : (Lb.sideNo || "아니오"));
+    state.sel.side.forEach(function (id) { add(E.sides, (Lb.side || {})[id] || findItem("side", id).name); });
+    if (p.length) u += (u.indexOf("?") >= 0 ? "&" : "?") + "usp=pp_url&" + p.join("&");
+    return u;
+  }
+
+  function renderDone() {
+    var link = formLink();
+    body.innerHTML = '<div class="done">' +
+      '<svg width="64" height="64" aria-hidden="true"><use href="#check" xlink:href="#check"/></svg>' +
+      '<div class="big">주문이 접수되었습니다</div>' +
+      '<div class="mid">실제 결제는 일어나지 않습니다.<br>이제 짧은 설문에 답해 주세요.<br><span style="font-size:13px">설문의 주문 화면에는 방금 고른 메뉴가 미리 표시됩니다. 확인하고 다음을 눌러 주세요.</span></div>' +
+      '<div class="code"><div class="lbl">주문번호</div><div class="val" id="codeVal">' + esc(state.code) + '</div>' +
+      '<div class="hint">설문에서 주문번호를 묻는 칸이 있으면 이 번호를 적어 주세요.</div>' +
+      '<button class="copy" id="copyBtn">주문번호 복사</button></div>' +
+      '</div>';
+    foot.classList.remove("hidden");
+    amt.parentElement.style.display = "none";
+    if (link) {
+      btns.innerHTML = '<a class="btn next wide" id="goForm" href="' + esc(link) + '"' + (CONFIG.openInNewTab ? ' target="_blank" rel="noopener"' : "") + '>설문 이어가기 →</a>';
+    } else {
+      btns.innerHTML = '<button class="btn next wide" disabled>설문 주소가 설정되지 않았습니다</button>';
+    }
+    document.getElementById("copyBtn").addEventListener("click", function () {
+      var b = this;
+      try { navigator.clipboard.writeText(state.code).then(function () { b.textContent = "복사됨"; }, function () { b.textContent = "길게 눌러 복사하세요"; }); }
+      catch (e) { b.textContent = "길게 눌러 복사하세요"; }
+    });
+  }
+
+  function renderSetup() {
+    var E = CONFIG.entries, missing = [];
+    for (var k in E) if (!E[k]) missing.push(k);
+    if (!CONFIG.formUrl) { setup.classList.remove("hidden"); setup.innerHTML = "연구자 안내: <code>CONFIG.formUrl</code>에 구글폼 주소를 넣어 주세요."; return; }
+    var isSetup = new URLSearchParams(location.search).get("setup") === "1";
+    if (missing.length === Object.keys(E).length && isSetup) {
+      setup.classList.remove("hidden");
+      setup.innerHTML = "연구자 안내: entry 번호가 비어 있어 주문 내용은 구글폼에 자동 입력되지 않고 주문번호만 표시됩니다. 구글폼 편집 화면의 '미리 채워진 링크 가져오기'에서 entry 번호를 확인해 <code>CONFIG.entries</code>에 넣으세요.";
+    } else if (isSetup) {
+      setup.classList.remove("hidden");
+      setup.innerHTML = "연구자 안내: " + (FIXED ? ("이 파일은 <b>" + (FIXED === "a" ? "A 음료 먼저" : "B 음식 먼저") + "</b> 조건으로 고정되어 있습니다.") : "조건은 " + (CONFIG.randomize ? "응답자마다 무작위로" : "항상 A 음료 먼저로") + " 배정됩니다.") + " 현재 조건: " + (state.cond === "a" ? "A 음료 먼저" : "B 음식 먼저");
+    }
+  }
+
+  renderSetup();
+  state.tStep = Date.now();
+  render();
+  window.addEventListener("hashchange", function () {
+    if (FIXED) return;
+    var h = (location.hash || "").replace("#", "");
+    if (h !== "drink-first" && h !== "food-first") return;
+    var c = h === "drink-first" ? "a" : "b";
+    if (state.cond === c) return;
+    state = { step: "start", cond: c, idx: 0, sel: { drink: null, burger: null, side: [] }, t0: Date.now(), times: {}, code: null, log: [] };
+    state.tStep = Date.now();
+    render();
+  });
+
+} catch (err) {
+  var b = document.getElementById("body");
+  if (b) b.innerHTML = '<div class="panel notice"><h1 class="q">화면을 불러오지 못했습니다</h1><p class="sub">브라우저에서 다시 열어 주세요. 오류: ' + String(err && err.message || err).replace(/[<>]/g, "") + '</p></div>';
+}
+</script>
+</body>
+</html>

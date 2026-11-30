@@ -1,23 +1,33 @@
 # 버거퀸 키오스크 설문 배포 안내
 
 ## 파일
-- `index.html` : 응답자용 키오스크 (모바일 우선). 주문이 끝나면 구글폼으로 이동하며, 고른 메뉴가 폼의 주문 문항에 미리 채워집니다.
+- `drink-first/index.html` : **A 음료 먼저** 버전 키오스크 (음료 → 메뉴 → 사이드)
+- `food-first/index.html` : **B 음식 먼저** 버전 키오스크 (메뉴 → 사이드 → 음료)
+- `index.html` : 입구 페이지. 들어온 응답자를 위 두 버전 중 하나로 반반 무작위 배정합니다.
 - `admin/index.html` : 관리자 대시보드. 구글폼 응답 CSV를 올리면 조건별 결과와 가설 비교를 보여 줍니다.
 
+두 버전 파일은 `CONFIG.condition`("a" / "b")과 `CONFIG.randomize` 두 줄만 다르고 나머지는 같습니다. 메뉴나 문구를 고칠 때는 두 파일을 함께 고치면 됩니다.
+주문이 끝나면 구글폼으로 이동하며, 고른 메뉴가 폼의 주문 문항에 미리 채워집니다. 주문번호 첫 글자(A/B)가 조건입니다.
+
+## 응답자에게 보낼 링크 (GitHub Pages 기준)
+- 음료 먼저(A): `https://koreatechbigdatalab.github.io/burgerqueen_-/drink-first/`
+- 음식 먼저(B): `https://koreatechbigdatalab.github.io/burgerqueen_-/food-first/`
+- 무작위 배정: `https://koreatechbigdatalab.github.io/burgerqueen_-/` (A/B 중 하나로 자동 이동)
+- 대시보드: `https://koreatechbigdatalab.github.io/burgerqueen_-/admin/`
+
+조건별로 따로 모을 때는 A, B 링크(또는 QR)를 응답자 집단에 번갈아 나눠 주세요. 같은 사람이 한 링크만 받도록 하면 됩니다.
+고정 버전은 주소 뒤에 `#drink-first`, `#food-first`, `?v=a`를 붙여도 조건이 바뀌지 않습니다.
+주소 뒤에 `?reset=1`을 붙이면 진행 상태를 지우고 처음부터 시작하고, `?setup=1`을 붙이면 화면 위에 연구자용 안내(현재 조건)가 표시됩니다.
+
 ## 올리는 방법 (GitHub Pages)
-1. GitHub에서 새 저장소를 만들고(공개), 이 폴더의 `index.html`과 `admin` 폴더를 그대로 올립니다.
-2. 저장소 Settings → Pages → Build and deployment에서 Source를 "Deploy from a branch", Branch를 `main` / `(root)`로 두고 저장합니다.
-3. 1~2분 뒤 `https://<아이디>.github.io/<저장소명>/` 이 키오스크, `https://<아이디>.github.io/<저장소명>/admin/` 이 대시보드 주소가 됩니다.
+1. 저장소 Settings → Pages → Build and deployment에서 Source를 "Deploy from a branch", Branch를 `main` / `(root)`로 두고 저장합니다.
+2. 1~2분 뒤 위 주소들이 열립니다.
 
-Netlify, Vercel, 학교 웹 계정 등 정적 파일을 올릴 수 있는 곳이면 어디든 같습니다.
-
-## 응답자에게 보낼 링크
-- 무작위 배정: `https://.../` (음료 먼저, 음식 먼저가 반반으로 나뉨)
-- 조건 고정: `https://.../#drink-first` (음료 먼저), `https://.../#food-first` (음식 먼저)
+Netlify, Vercel, 학교 웹 계정 등 정적 파일을 올릴 수 있는 곳이면 폴더 구조를 그대로 올리면 됩니다.
 
 ## 조건을 기록하려면 (권장)
 구글폼에는 조건(음료 먼저 / 음식 먼저)을 받는 문항이 없습니다. 폼 마지막 페이지에 "주문번호 (키오스크 화면에 표시된 번호)" 단답형 문항을 하나 추가한 뒤,
-폼 편집 화면 오른쪽 위 ⋮ → "미리 채워진 링크 가져오기"에서 그 문항의 `entry.숫자`를 확인해 `index.html`의 `CONFIG.entries.orderCode`에 넣으세요.
+폼 편집 화면 오른쪽 위 ⋮ → "미리 채워진 링크 가져오기"에서 그 문항의 `entry.숫자`를 확인해 두 버전 파일의 `CONFIG.entries.orderCode`에 넣으세요.
 그러면 주문번호(예: A-Z-D-FO-7Q2)가 자동으로 채워지고, 대시보드가 조건과 주문 내용을 그대로 복원합니다.
 
 ## 대시보드 사용
